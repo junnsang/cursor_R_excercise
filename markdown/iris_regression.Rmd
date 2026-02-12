@@ -1,0 +1,115 @@
+---
+title: "Iris 데이터 회귀 분석"
+author: "cursor_R_excercise"
+date: "`r format(Sys.Date(), '%Y-%m-%d')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    theme: flatly
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(here)
+})
+```
+
+# 1. 데이터 로드
+
+`data/raw/iris.csv`가 있으면 사용하고, 없으면 내장 `iris`를 사용합니다.
+
+```{r load-data}
+path_iris <- here("data", "raw", "iris.csv")
+if (file.exists(path_iris)) {
+  iris_df <- read_csv(path_iris, show_col_types = FALSE)
+} else {
+  iris_df <- as_tibble(iris)
+}
+
+glimpse(iris_df)
+```
+
+# 2. 탐색적 분석(EDA)
+
+## 2.1 종(Species)별 요약
+
+```{r eda-by-species}
+iris_df %>%
+  group_by(Species) %>%
+  summarise(
+    n = n(),
+    Sepal.Length_mean = mean(Sepal.Length),
+    Petal.Length_mean = mean(Petal.Length),
+    .groups = "drop"
+  ) %>%
+  knitr::kable(digits = 2)
+```
+
+# 3. 회귀 모델
+
+**목표**: Petal.Length를 Sepal.Length, Sepal.Width, Species로 예측하는 선형 회귀.
+
+```{r fit}
+fit <- lm(Petal.Length ~ Sepal.Length + Sepal.Width + Species, data = iris_df)
+summary(fit)
+```
+
+## 3.1 계수 요약
+
+```{r coef-table}
+coef_tbl <- as_tibble(summary(fit)$coefficients, rownames = "term")
+coef_tbl %>%
+  knitr::kable(digits = 4)
+```
+
+# 4. 시각화
+
+## 4.1 잔차 vs Fitted
+
+```{r residual-plot, fig.height=4, fig.width=6}
+ggplot(fit, aes(.fitted, .resid)) +
+  geom_point(alpha = 0.7) +
+  geom_hline(yintercept = 0, linetype = 2, color = "gray50") +
+  labs(
+    title = "Iris 회귀: 잔차 vs fitted",
+    x = "Fitted values",
+    y = "Residuals"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+## 4.2 실제 vs 예측
+
+```{r actual-vs-pred, fig.height=4, fig.width=6}
+iris_df %>%
+  mutate(pred = predict(fit)) %>%
+  ggplot(aes(Petal.Length, pred, color = Species)) +
+  geom_point(alpha = 0.8) +
+  geom_abline(slope = 1, intercept = 0, linetype = 2, color = "gray40") +
+  labs(
+    title = "Iris 회귀: 실제 vs 예측",
+    x = "Actual Petal.Length",
+    y = "Predicted Petal.Length"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+# 5. 산출물 저장 (선택)
+
+```{r save-outputs}
+dir.create(here("reports"), showWarnings = FALSE, recursive = TRUE)
+write_csv(coef_tbl, here("reports", "iris_regression_coefs.csv"))
+```
+
+---
+
+*이 문서는 `markdown/iris_regression.Rmd`를 Knit하면 HTML로 생성됩니다.*
